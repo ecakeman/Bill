@@ -8,7 +8,7 @@
 bash scripts/mvn-docker.sh clean -Pintegration verify
 ```
 
-20:31:34完成，**BUILD SUCCESS，82个测试，0失败、0错误、0跳过**。这次使用clean确保Catalog旧缓存代码及测试没有残留，已包含Billing缓存归属调整、READ_COMMITTED修复、锁后业务日捕获及统一异常处理的最终源码。机器汇总见 [tests.json](evidence/tests.json)，原始XML由各模块 `target/surefire-reports` 和 `target/failsafe-reports` 生成。
+本轮完整构建于 2026-12-05 22:11:31（UTC+8）结束，**BUILD SUCCESS，101 项测试全部通过，0 失败、0 错误、0 跳过**。基线 `eabab38` 的 82 项全部保留。19 项新增测试包括 10 项 MySQL 并发与事务回归、5 项 HTTP 字段与类型契约测试、4 项错误映射。原始 XML 位于各模块的 `target/surefire-reports` 和 `target/failsafe-reports`。各组统计见 [tests.json](evidence/tests.json)。
 
 |测试组|数量|实际证明的边界|
 |---|---:|---|
@@ -18,7 +18,9 @@ bash scripts/mvn-docker.sh clean -Pintegration verify
 |ReferenceGatewayTest|4|真实本地HTTP socket验证Feign读取超时、最多2次尝试、404不重试和熔断停止发请求|
 |CustomerServiceTest|2|轻量查询成功/不存在|
 |CatalogServiceTest|3|权威目录查询、浏览、无数据拒绝|
-|BillingIntegrationIT|20|真实MySQL迁移、幂等/6线程并发、原子回滚、价格历史、确认不可变、独立调整、取消及分页|
+|BillingIntegrationIT|30|真实 MySQL 迁移、旧指纹重放、双请求最终占键、事务外远程读、回滚、价格历史、订阅与账单锁竞争、只确认一次、取消及分页|
+|BillingApiContractTest|5|MockMvc 验证订阅、价格快照、事件、账单、明细、调整、套餐目录和计费批次 JSON，并检查控制器和响应类型边界|
+|ApiErrorsTest|4|MockMvc 验证锁竞争、重复键、数据库完整性异常和未预期系统异常的状态及错误码|
 |CatalogReadCacheIT|5|真实Redis命中/TTL/删除回源/坏值/暂停后回源、权威读取绕过展示缓存|
 |CatalogInfrastructureIT|2|真实MySQL迁移、种子、目录变更及当前版本读取|
 
@@ -28,9 +30,9 @@ MySQL集成测试的Customer/Catalog和时钟采用明确测试替身，Redis测
 
 ## 完整运行与故障
 
-最终标准源码镜像、Nacos注册及配置、Gateway/Feign业务链路、依赖停止/恢复和Billing自有Redis缓存验收全部通过，详见 [平台验证记录](platform-verification.md)。默认构建由Dockerfile从源码运行Maven，不依赖宿主已有jar；prebuilt另提供已验证产物复用路径。
+标准源码镜像、Nacos 注册及配置、Gateway/Feign 业务链路、依赖停机恢复和 Billing 的 Redis 缓存验收全部通过。升级前后通过 Gateway 读取同一笔订阅，对照订阅、账单列表、4 张账单详情、套餐、两次旧键重放共 9 份响应。规范化 JSON 的字段、数组顺序、空值、金额精度和时间均一致。两次 SHA-256 及逐项结果见[平台验证记录](platform-verification.md)。
 
-实际缓存隔离检查：Redis中展示价格设为0.01元后，GET浏览返回0.01，而创建订阅仍保存Catalog权威价99.00；Redis停止时目录通过HTTP回源99.00，Billing健康UP且创建仍成功保存99.00；Redis重启后重新填充缓存，TTL为299秒，脚本创建的PENDING订阅已取消。故障恢复检查分别停止Catalog和Customer，重复请求均503，已有快照仍可开109.00账单，恢复后同幂等键成功。
+把 Redis 展示价设为 0.01 元时，创建快照使用 Catalog 的 99.00 元。Redis 停机后目录回源 99.00 元，Billing 健康检查返回 `UP`，创建仍成功。Redis 恢复后缓存 TTL 实测 299 秒。分别停止 Catalog 和 Customer 时，各 4 次全新创建尝试均返回 503，已成功的创建与换套餐按原键重放成功，更换载荷返回 409。在每个依赖停机期间激活的新订阅均按本地快照首次开出 109.00 元。恢复后用原失败请求的同一键创建成功。
 
 验收脚本均可重放，使用独立业务请求键，数据保留在本地演示库：
 
@@ -60,4 +62,4 @@ python3 scripts/compose-cache.py
 
 未进行公开发布、生产压测、安全渗透、MySQL主从/高可用、跨版本数据库迁移、自动备份调度或完整灾难恢复切换。未实现BG排除的支付、通知、税务、用量、多币种、权限平台和Kubernetes。确认账单不可变由应用写入口和测试执行，数据库管理员具有直接写权限时仍能改表。
 
-套餐变更在订阅行锁内执行有界权威HTTP读取，故障会短时占用数据库连接；本版本优先保证清晰事务语义，不声称已优化高并发尾延迟。运行演示保持回环入口和开发配置，后续商用政策及容量另行验收。
+创建和换套餐从本次成功的 Catalog 读取中固定版本和价格。同键并发时允许重复只读请求，MySQL 事务决定唯一成功资源。这里验证了本地演示规模下的行为与锁竞争，生产负载下的吞吐和尾延迟仍待单独测量。

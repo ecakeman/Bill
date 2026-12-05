@@ -1,19 +1,22 @@
 {
   "result": "PASS",
-  "verifiedAt": "2026-12-05T20:44:48+08:00",
+  "verifiedAt": "2026-12-05T22:16:26+08:00",
   "sourceBuild": {
     "result": "PASS",
-    "command": "docker compose build",
-    "log": "/tmp/bill-final-compose-build.log"
+    "command": "docker compose up -d --build --wait",
+    "images": [
+      "billing-demo-billing-service",
+      "billing-demo-catalog-service",
+      "billing-demo-customer-service",
+      "billing-demo-gateway"
+    ]
   },
   "startup": {
     "result": "PASS",
-    "command": "docker compose up -d --wait",
-    "log": "/tmp/bill-final-compose-up.log"
+    "command": "docker compose up -d --build --wait"
   },
   "commands": [
-    "docker compose build",
-    "docker compose up -d --wait",
+    "docker compose up -d --build --wait",
     "python3 scripts/nacos-config.py verify",
     "python3 scripts/compose-smoke.py",
     "python3 scripts/compose-faults.py",
@@ -73,22 +76,6 @@
   "nacos": {
     "services": [
       {
-        "name": "catalog-service",
-        "groupName": "DEFAULT_GROUP",
-        "clusterCount": 1,
-        "ipCount": 1,
-        "healthyInstanceCount": 1,
-        "triggerFlag": "false"
-      },
-      {
-        "name": "gateway",
-        "groupName": "DEFAULT_GROUP",
-        "clusterCount": 1,
-        "ipCount": 1,
-        "healthyInstanceCount": 1,
-        "triggerFlag": "false"
-      },
-      {
         "name": "billing-service",
         "groupName": "DEFAULT_GROUP",
         "clusterCount": 1,
@@ -97,7 +84,23 @@
         "triggerFlag": "false"
       },
       {
+        "name": "catalog-service",
+        "groupName": "DEFAULT_GROUP",
+        "clusterCount": 1,
+        "ipCount": 1,
+        "healthyInstanceCount": 1,
+        "triggerFlag": "false"
+      },
+      {
         "name": "customer-service",
+        "groupName": "DEFAULT_GROUP",
+        "clusterCount": 1,
+        "ipCount": 1,
+        "healthyInstanceCount": 1,
+        "triggerFlag": "false"
+      },
+      {
+        "name": "gateway",
         "groupName": "DEFAULT_GROUP",
         "clusterCount": 1,
         "ipCount": 1,
@@ -112,12 +115,39 @@
     },
     "verification": "PASS: Customer /actuator/info confirms configuration was loaded from Nacos"
   },
+  "historicalApiCompatibility": {
+    "baselineCommit": "eabab3885f9da2abce32e5d6fab5cdaf23af5861",
+    "result": "PASS",
+    "before": {
+      "phase": "before",
+      "responses": 9,
+      "invoiceDetails": 4,
+      "legacyReplays": 2,
+      "canonicalSha256": "54b074c9dbf0c90b53cc22604dd802c08973cbea8d5334573479891b0777cb81"
+    },
+    "after": {
+      "phase": "after",
+      "responses": 9,
+      "invoiceDetails": 4,
+      "legacyReplays": 2,
+      "canonicalSha256": "54b074c9dbf0c90b53cc22604dd802c08973cbea8d5334573479891b0777cb81"
+    },
+    "coverage": [
+      "subscription detail",
+      "paginated invoice headers",
+      "catalog plan",
+      "old create key replay",
+      "old change key replay",
+      "four invoice details"
+    ],
+    "comparison": "JSON object keys sorted, array order preserved, exact decimal values and scale, unchanged nulls and timestamps"
+  },
   "smoke": {
     "result": "PASS",
     "baseUrl": "http://localhost:8080",
     "businessDate": "2026-12-05",
-    "subscriptionId": "b1d798ec-55fc-4aac-a66b-e28341f2e486",
-    "originalInvoiceId": "85eab5ce-2d66-44e1-b0bf-46de277f253d",
+    "subscriptionId": "e68453f2-de1b-46c4-85df-bc142c522fb0",
+    "originalInvoiceId": "d840f01c-b19d-4ae8-a274-f85b95456d5d",
     "invoiceCount": 4,
     "checks": [
       "gateway and Feign service discovery",
@@ -148,12 +178,15 @@
           503
         ],
         "requestSeconds": [
-          2.137,
-          2.128,
-          1.131,
-          0.023
+          2.136,
+          2.134,
+          1.146,
+          0.022
         ],
         "snapshotBilling": "PASS",
+        "completedCreateReplay": "PASS",
+        "completedChangeReplay": "PASS",
+        "changedPayloadConflict": 409,
         "sameKeyRecovery": "PASS"
       },
       {
@@ -165,12 +198,15 @@
           503
         ],
         "requestSeconds": [
-          2.124,
-          2.124,
-          1.125,
-          0.018
+          2.121,
+          2.119,
+          1.119,
+          0.015
         ],
         "snapshotBilling": "PASS",
+        "completedCreateReplay": "PASS",
+        "completedChangeReplay": "PASS",
+        "changedPayloadConflict": 409,
         "sameKeyRecovery": "PASS"
       }
     ]
@@ -185,29 +221,24 @@
     "cacheTtlSeconds": 299,
     "staleDisplayPrice": "0.01",
     "staleCacheCreateSnapshotPrice": "99.00",
-    "staleCacheSubscriptionId": "f53db7cf-7ab3-45ed-9c65-07566ec654b8",
+    "staleCacheSubscriptionId": "44b02e95-8331-4c5c-9d68-70a0658b4fef",
     "redisUnavailable": {
       "browsePrice": "99.00",
       "browseSeconds": 0.62,
       "billingHealth": "UP",
       "createSnapshotPrice": "99.00",
-      "subscriptionId": "bc066000-087b-4e45-89ba-0f806a3738ad"
+      "subscriptionId": "b6b4d9d1-0ba5-41fe-a6d9-8e4b8533cf2c"
     },
     "redisRecovery": "healthy",
     "recoveredCacheTtlSeconds": 299,
-    "billingCacheRecoverySeconds": 0.527,
+    "billingCacheRecoverySeconds": 0.552,
     "testSubscriptionsCancelled": true,
     "cacheKeyCleaned": true
   },
   "scriptSha256": {
     "compose-smoke.py": "ba20a4ad1514fb0ef807800cf644e04a5e9103ff9fe005a00d523ead5430631b",
-    "compose-faults.py": "dd6bcb0862e8d0e3a0ec1dfae67f563fc61f6b64d13f89a99ecd6ad0c0e9f292",
+    "compose-faults.py": "c3a288551b03d35d5766563b2dfe42a605f708222332b4c2c56953b6d199a031",
     "compose-cache.py": "fa1d2088206ea3b3c0fe1a2d969499ba4a0004556aba2bf5ff473b0e51dc07be",
     "nacos-config.py": "a2b140b8ec3ff1c6ad5154bb351d497280c0f9db05fdcc2ae44386e2ed110510"
-  },
-  "notes": [
-    "Cache recovery waits for the asynchronous Billing Redis connection after container health is restored.",
-    "All seven services are healthy after fault and cache checks.",
-    "Cache test PENDING subscriptions were cancelled and the deliberately stale cache key was removed."
-  ]
+  }
 }

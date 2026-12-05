@@ -2,7 +2,19 @@
 
 审查日期：2026-12-05。范围：`billing-service` 的 Controller、Application、Mapper、远程客户端、Flyway SQL，以及 `requirements.md` 的业务不变量。审查方式为逐条推演实际代码，并检查数据库读取、锁和提交顺序；运行验证结果以 `verification.md` 和测试报告为准。开发与审查并行进行，以下记录保留发现、修复及回归状态，不把发现时的旧代码当作最终代码。
 
-已独立读取 `billing-service/target/failsafe-reports/TEST-dev.billing.BillingIntegrationIT.xml`：20 个测试、0 失败、0 错误、0 跳过，覆盖下列六项主要修复。测试运行于 Testcontainers MySQL 8.0.42；外部客户/目录和时钟采用测试替身。报告由实施代理执行生成，本审查代理读取原始 XML 核对，不冒充独立重跑。
+基线 `eabab38` 的 Billing MySQL 集成组有 20 项。下文 RV01–RV06 保留初版发现及修复经过。本轮在 Testcontainers MySQL 8.0.42 上执行了该组的全部 30 项测试，客户、目录和时钟使用替身。真实跨服务结果见[平台验收](platform-verification.md)。
+
+## 本轮整改报告
+
+|发现|修改与验收|
+|---|---|
+|`BillingService` 同时管理订阅、换套餐、周期计费和账单|`SubscriptionApplicationService` 协调创建、查询、激活、取消。`PlanChangeApplicationService` 决定补账、比例金额、快照和调整。`BillingApplicationService` 选取到期订阅、补最多 120 期、写执行记录、推进日期。`InvoiceApplicationService` 写账单和明细，管理确认、作废及独立调整。`BillingRunner` 逐订阅隔离异常。|
+|Customer/Catalog 延迟会占用写事务和订阅锁|`IdempotentReferenceWrite` 先调用 `IdempotencyService.findCompleted`，在短只读事务结束后读取权威资料。`READ_COMMITTED` 写事务重新 `claim` 并校验锁后状态，业务和成功资源 ID 一起提交。远程读取遇到业务或依赖异常时会再查一次已提交结果。MySQL 测试在远程调用入口检查活动事务及线程绑定的数据库连接，并让并发赢家在慢请求等待 Catalog 时完成提交。|
+|账单写入重复获取订阅锁，等锁后的详情可能命中 MyBatis 一级缓存中的旧账单|`InvoiceMapper` 首查只取所属订阅 ID。`InvoiceApplicationService` 依次锁定订阅和账单，用 `LockedInvoiceContext` 复用锁定记录。两个确认请求等待同一订阅锁后都返回 `CONFIRMED`，库中只有一个确认事件。换套餐和作废竞争时，后到的请求能看到已提交的调整。|
+|`Rows` 公共字段和远程 `Plan` 隐式决定 JSON 结构|`BillingViews` 将行数据转为 `Models` 应用视图。两个 Controller 使用 `Requests` 和 `Responses` 手动转换，`CatalogQueryService` 返回 `PlanView`。保留旧版已返回的审计时间、关联 ID、客户字段和分页结构。详见 [API 契约](api.md)。|
+|不同失败原因需要可区分的响应|`ApiErrors` 区分请求校验、状态冲突、并发冲突和依赖不可用。已提交却缺失结果的幂等记录、金额不一致和数据库完整性错误对应 `500 / DATA_INCONSISTENCY`。其它系统异常对应 `500 / INTERNAL_ERROR`。|
+
+`BillingIntegrationIT` 保留 20 项基线用例，新增 10 项。`BillingApiContractTest` 新增 5 项 JSON 与类型契约测试，`ApiErrorsTest` 新增 4 组错误映射，`CatalogReadCacheIT` 的原 5 项继续验证真实 Redis。`compose-faults.py` 增加依赖停机期间重放、冲突及按快照首次开账的断言。本轮全部命令、结果与验证边界见[验证记录](verification.md)。
 
 ## 已发现、完成代码修复并通过回归
 
@@ -65,4 +77,4 @@
 - 取消边界在生成循环中先检查，边界当日不能再开新周期；到期后状态转 CANCELLED。
 - 外部读调用设定超时与最多两次尝试；客户端故障不会产生默认客户或价格，业务异常使数据库事务回滚。
 
-这些是代码审查结论，不等同于真实组件已通过。另有非阻断取舍：`changePlan` 目前在持有订阅锁后执行 Catalog HTTP 查询，受配置超时约束，但会延长同订阅操作和数据库连接占用；部署文档不应声称所有 HTTP 都在行锁之外。
+基线中的持锁 Catalog 请求已移到写事务前。数据库锁序、事务外取价和快速重放的当前实现见[架构说明](architecture.md)。

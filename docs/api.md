@@ -19,7 +19,25 @@
 |POST `/api/invoices/{id}/void`|`{reason}`|账单详情；只允许DRAFT→VOID；必须先作废相关未确认调整|
 |POST `/api/invoices/{id}/adjustments`|`Idempotency-Key`；`{amount,reason}`|新调整账单详情；原单须为CONFIRMED PERIODIC，金额非零|
 
+Billing 在 HTTP 层用 `Requests` 校验请求并构造应用命令。写服务和查询服务返回 `Models` 中的应用视图。`Responses` 将视图转换成以下公开字段。账单列表使用账单头，详情另含明细和调整关系。创建、激活、取消与订阅查询共用订阅详情结构。套餐展示使用同一套 HTTP 响应封装。
+
+|对象|JSON 字段|
+|---|---|
+|订阅 `subscription`|`id`, `customerId`, `customerName`, `customerEmail`, `status`, `currentSnapshotId`, `anchorDate`, `nextBillingDate`, `cancelEffectiveDate`, `nextPeriodIndex`, `createdAt`, `updatedAt`|
+|价格快照 `snapshot`|`id`, `subscriptionId`, `planId`, `planName`, `planVersion`, `currency`, `billingPeriod`, `price`, `setupFee`, `revision`, `effectiveDate`, `createdAt`|
+|事件 `events[]`|`id`, `subscriptionId`, `eventType`, `oldSnapshotId`, `newSnapshotId`, `detail`, `effectiveDate`, `createdAt`|
+|账单头 `invoice` 或列表元素|`id`, `subscriptionId`, `customerId`, `customerName`, `customerEmail`, `invoiceType`, `status`, `currency`, `billingKey`, `originalInvoiceId`, `voidReason`, `periodStart`, `periodEnd`, `total`, `createdAt`, `confirmedAt`, `voidedAt`|
+|账单明细 `items[]`|`id`, `invoiceId`, `subscriptionId`, `snapshotId`, `feeType`, `description`, `periodStart`, `periodEnd`, `unitPrice`, `quantity`, `amount`|
+|账单关系 `adjustments[]`|`id`, `originalInvoiceId`, `adjustmentInvoiceId`, `reason`, `adjustmentType`, `amount`, `createdAt`|
+|套餐展示|`id`, `name`, `version`, `currency`, `price`, `setupFee`, `billingPeriod`, `active`|
+
+重构前，数据库行的公共字段会随 Jackson 序列化进入响应。上表也纳入了原先已返回、旧文档未逐项列出的字段，例如 `currentSnapshotId`、`nextPeriodIndex`、`billingKey`、客户快照资料及审计时间。为兼容现有客户端，这些字段全部保留。可空字段返回 JSON `null`，空集合返回 `[]`。
+
 `Idempotency-Key` 全服务共享命名空间，1..128个无空格可打印ASCII字符。相同键+相同路由及载荷重放同一个资源ID（读取资源当前表示，不保证历史响应JSON逐字不变）；键已用于其他请求则409。发生503/数据库失败后可用同键重试，因为失败事务不会保留键。客户端若超时，必须以同键重试。金额数值的JSON小数位表示参与指纹，因此重放应保持原载荷表示。写服务没有自动网络重试。
+
+创建与换套餐先查已提交的键。命中时直接读取本地资源，因此 Customer 或 Catalog 停机期间也能重放。首次请求在本地写事务开始前读取权威资料，随后在写事务内再次申请同一键并比较指纹。换套餐以这次 Catalog 读取返回的版本和金额保存快照。两个同键请求都可能读取 Catalog，最终只提交一份资源。
+
+`409 / STATE_CONFLICT` 表示状态或请求指纹冲突。`409 / CONCURRENT_REQUEST` 对应数据库并发冲突。已提交却缺少结果的幂等记录、金额合计不一致等账务数据异常返回 `500 / DATA_INCONSISTENCY`，由服务端排查。未预期的程序错误返回 `500 / INTERNAL_ERROR`。
 
 所有日期为ISO `yyyy-MM-dd`，业务日按 Asia/Shanghai。创建允许2000-01-01至服务器当日后5年；历史起算支持分批补账。审计 `*At` 字段存UTC，JSON显示ISO本地日期时间（按UTC解释）。账期左闭右开。金额都是人民币元，BigDecimal数值，最多两位小数；人工调整最多10位整数、理由1..500字符。订阅/账单ID为UUID；客户/套餐ID最长64字符。
 

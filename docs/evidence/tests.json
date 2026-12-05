@@ -1,14 +1,24 @@
 {
   "command": "bash scripts/mvn-docker.sh clean -Pintegration verify",
-  "completedAt": "2026-12-05T20:31:34+08:00",
+  "completedAt": "2026-12-05T22:11:31+08:00",
   "result": "BUILD SUCCESS",
-  "tests": 82.0,
-  "failures": 0.0,
-  "errors": 0.0,
-  "skipped": 0.0,
+  "tests": 101,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": {
+    "commit": "eabab3885f9da2abce32e5d6fab5cdaf23af5861",
+    "tests": 82
+  },
+  "addedTests": {
+    "BillingIntegrationIT": 10,
+    "BillingApiContractTest": 5,
+    "ApiErrorsTest": 4
+  },
   "suites": [
     {
       "suite": "dev.billing.domain.BillingCalendarTest",
+      "phase": "surefire",
       "tests": 24,
       "failures": 0,
       "errors": 0,
@@ -16,6 +26,7 @@
     },
     {
       "suite": "dev.billing.domain.MoneyTest",
+      "phase": "surefire",
       "tests": 9,
       "failures": 0,
       "errors": 0,
@@ -23,20 +34,63 @@
     },
     {
       "suite": "dev.billing.domain.ProrationTest",
+      "phase": "surefire",
       "tests": 13,
       "failures": 0,
       "errors": 0,
       "skipped": 0
     },
     {
-      "suite": "dev.billing.infrastructure.remote.ReferenceGatewayTest",
+      "suite": "dev.billing.BillingIntegrationIT",
+      "phase": "failsafe",
+      "tests": 30,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "dev.billing.infrastructure.cache.CatalogReadCacheIT",
+      "phase": "failsafe",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "dev.billing.api.ApiErrorsTest",
+      "phase": "surefire",
       "tests": 4,
       "failures": 0,
       "errors": 0,
       "skipped": 0
     },
     {
+      "suite": "dev.billing.application.BillingApiContractTest",
+      "phase": "surefire",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "dev.billing.infrastructure.remote.ReferenceGatewayTest",
+      "phase": "surefire",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "suite": "dev.billing.catalog.CatalogInfrastructureIT",
+      "phase": "failsafe",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
       "suite": "dev.billing.catalog.application.CatalogServiceTest",
+      "phase": "surefire",
       "tests": 3,
       "failures": 0,
       "errors": 0,
@@ -44,27 +98,7 @@
     },
     {
       "suite": "dev.billing.customer.application.CustomerServiceTest",
-      "tests": 2,
-      "failures": 0,
-      "errors": 0,
-      "skipped": 0
-    },
-    {
-      "suite": "dev.billing.BillingIntegrationIT",
-      "tests": 20,
-      "failures": 0,
-      "errors": 0,
-      "skipped": 0
-    },
-    {
-      "suite": "dev.billing.infrastructure.cache.CatalogReadCacheIT",
-      "tests": 5,
-      "failures": 0,
-      "errors": 0,
-      "skipped": 0
-    },
-    {
-      "suite": "dev.billing.catalog.CatalogInfrastructureIT",
+      "phase": "surefire",
       "tests": 2,
       "failures": 0,
       "errors": 0,
