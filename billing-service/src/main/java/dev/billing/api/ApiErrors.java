@@ -5,13 +5,15 @@ import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestValueException;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -25,6 +27,9 @@ public class ApiErrors {
 
   @ExceptionHandler(BillingException.class)
   ResponseEntity<Failure> business(BillingException ex) {
+    if (ex.status() >= 500 && "DATA_INCONSISTENCY".equals(ex.code())) {
+      log.error("Inconsistent billing data", ex);
+    }
     return response(ex.status(), ex.code(), ex.getMessage());
   }
 
@@ -33,7 +38,6 @@ public class ApiErrors {
     MissingRequestValueException.class,
     HttpMessageNotReadableException.class,
     ConstraintViolationException.class,
-    IllegalArgumentException.class,
     MethodArgumentTypeMismatchException.class
   })
   ResponseEntity<Failure> invalid(Exception ex) {
@@ -44,6 +48,12 @@ public class ApiErrors {
   ResponseEntity<Failure> conflict(Exception ex) {
     return response(
         409, "CONCURRENT_REQUEST", "Concurrent request; retry with the same Idempotency-Key");
+  }
+
+  @ExceptionHandler(DataIntegrityViolationException.class)
+  ResponseEntity<Failure> inconsistent(DataIntegrityViolationException ex) {
+    log.error("Billing database integrity check failed", ex);
+    return response(500, "DATA_INCONSISTENCY", "Billing data failed an integrity check");
   }
 
   @ExceptionHandler(NoResourceFoundException.class)

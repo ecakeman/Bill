@@ -29,4 +29,8 @@ public class BillingException extends RuntimeException {
   public static BillingException invalid(String message) {
     return new BillingException(422, "BUSINESS_RULE", message);
   }
+
+  public static BillingException inconsistent(String message) {
+    return new BillingException(500, "DATA_INCONSISTENCY", message);
+  }
 }
