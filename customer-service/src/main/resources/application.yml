@@ -1,0 +1,42 @@
+server:
+  port: ${SERVER_PORT:8082}
+spring:
+  application:
+    name: customer-service
+  config:
+    import: optional:nacos:customer-service.yaml?group=DEFAULT_GROUP
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/customer?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${DB_USER:customer}
+    password: ${DB_PASSWORD:customer_dev}
+    hikari:
+      maximum-pool-size: 5
+  cloud:
+    nacos:
+      discovery:
+        enabled: ${NACOS_ENABLED:true}
+        server-addr: ${NACOS_ADDR:localhost:8848}
+      config:
+        enabled: ${NACOS_ENABLED:true}
+        server-addr: ${NACOS_ADDR:localhost:8848}
+  flyway:
+    enabled: true
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    arg-name-based-constructor-auto-mapping: true
+management:
+  info:
+    env:
+      enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+info:
+  config:
+    source: ${demo.config-source:local}

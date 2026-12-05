@@ -1,0 +1,36 @@
+server:
+  port: ${SERVER_PORT:8083}
+spring:
+  application:
+    name: catalog-service
+  config:
+    import: optional:nacos:catalog-service.yaml?group=DEFAULT_GROUP
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/catalog?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${DB_USER:catalog}
+    password: ${DB_PASSWORD:catalog_dev}
+    hikari:
+      maximum-pool-size: 5
+  cloud:
+    nacos:
+      discovery:
+        enabled: ${NACOS_ENABLED:true}
+        server-addr: ${NACOS_ADDR:localhost:8848}
+      config:
+        enabled: ${NACOS_ENABLED:true}
+        server-addr: ${NACOS_ADDR:localhost:8848}
+  flyway:
+    enabled: true
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    arg-name-based-constructor-auto-mapping: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
