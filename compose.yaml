@@ -1,0 +1,156 @@
+name: billing-demo
+
+x-app: &app
+  restart: unless-stopped
+  init: true
+  mem_limit: 768m
+  environment: &app-env
+    SPRING_PROFILES_ACTIVE: docker
+    NACOS_ADDR: nacos:8848
+    NACOS_ENABLED: "true"
+    REDIS_HOST: redis
+    TZ: Asia/Shanghai
+  healthcheck: &app-health
+    test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:$$SERVER_PORT/actuator/health | grep -q '\"status\":\"UP\"'"]
+    interval: 10s
+    timeout: 5s
+    retries: 18
+    start_period: 60s
+
+services:
+  mysql:
+    image: mysql:8.0.42
+    mem_limit: 768m
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev_only}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./infra/mysql/01-databases.sql:/docker-entrypoint-initdb.d/01-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  redis:
+    image: redis:7.4-alpine
+    mem_limit: 128m
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  nacos:
+    image: nacos/nacos-server:v3.0.3
+    mem_limit: 768m
+    environment:
+      MODE: standalone
+      NACOS_AUTH_ENABLE: "false"
+      NACOS_AUTH_ADMIN_ENABLE: "false"
+      NACOS_AUTH_CONSOLE_ENABLE: "false"
+      NACOS_AUTH_TOKEN: VGhpc0lzTXlDdXN0b21TZWNyZXRLZXkwMTIzNDU2Nzg=
+      NACOS_AUTH_IDENTITY_KEY: serverIdentity
+      NACOS_AUTH_IDENTITY_VALUE: localBillingDemo
+      JVM_XMS: 256m
+      JVM_XMX: 512m
+      JVM_XMN: 128m
+    ports:
+      - "127.0.0.1:${NACOS_CONSOLE_PORT:-8848}:8080"
+    volumes:
+      - nacos-data:/home/nacos/data
+      - nacos-logs:/home/nacos/logs
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/v3/console/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 45s
+
+  customer-service:
+    <<: *app
+    build:
+      context: .
+      args:
+        MODULE: customer-service
+    environment:
+      <<: *app-env
+      SERVER_PORT: "8082"
+      DB_URL: jdbc:mysql://mysql:3306/customer?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: customer
+      DB_PASSWORD: customer_dev
+    depends_on:
+      mysql:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+
+  catalog-service:
+    <<: *app
+    build:
+      context: .
+      args:
+        MODULE: catalog-service
+    environment:
+      <<: *app-env
+      SERVER_PORT: "8083"
+      DB_URL: jdbc:mysql://mysql:3306/catalog?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: catalog
+      DB_PASSWORD: catalog_dev
+    depends_on:
+      mysql:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+
+  billing-service:
+    <<: *app
+    build:
+      context: .
+      args:
+        MODULE: billing-service
+    environment:
+      <<: *app-env
+      SERVER_PORT: "8081"
+      DB_URL: jdbc:mysql://mysql:3306/billing?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: billing
+      DB_PASSWORD: billing_dev
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+      customer-service:
+        condition: service_healthy
+      catalog-service:
+        condition: service_healthy
+
+  gateway:
+    <<: *app
+    build:
+      context: .
+      args:
+        MODULE: gateway
+    environment:
+      <<: *app-env
+      SERVER_PORT: "8080"
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      nacos:
+        condition: service_healthy
+      billing-service:
+        condition: service_healthy
+
+volumes:
+  mysql-data:
+  redis-data:
+  nacos-data:
+  nacos-logs:

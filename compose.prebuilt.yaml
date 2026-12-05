@@ -1,0 +1,15 @@
+# Optional override for artifacts already built and verified with Maven.
+# docker compose -f compose.yaml -f compose.prebuilt.yaml up -d --build --wait
+services:
+  customer-service:
+    build:
+      dockerfile: Dockerfile.prebuilt
+  catalog-service:
+    build:
+      dockerfile: Dockerfile.prebuilt
+  billing-service:
+    build:
+      dockerfile: Dockerfile.prebuilt
+  gateway:
+    build:
+      dockerfile: Dockerfile.prebuilt

@@ -1,0 +1,12 @@
+.git
+.reference
+.tools
+.env
+docs
+**/src
+**/target/classes
+**/target/test-classes
+**/target/generated-*
+**/target/*reports
+**/target/*.original
+**/*.log

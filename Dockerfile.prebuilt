@@ -1,0 +1,11 @@
+# Use only after `mvn -Pintegration verify` built and checked the application jars.
+# The default Dockerfile remains a self-contained build from source.
+FROM eclipse-temurin:21-jre-noble
+RUN groupadd --system billing && useradd --system --gid billing --home-dir /app billing
+WORKDIR /app
+ARG MODULE=billing-service
+COPY --chown=billing:billing ${MODULE}/target/${MODULE}-1.0.0-SNAPSHOT.jar /app/app.jar
+RUN mkdir -p /app/logs /app/nacos && chown billing:billing /app /app/logs /app/nacos
+USER billing
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=70.0 -XX:+ExitOnOutOfMemoryError"
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]
