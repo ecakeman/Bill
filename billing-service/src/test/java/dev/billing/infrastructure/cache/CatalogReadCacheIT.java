@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.billing.application.BillingException;
 import dev.billing.application.CatalogQueryService;
+import dev.billing.application.Models.PlanView;
 import dev.billing.infrastructure.remote.CatalogClient;
 import dev.billing.infrastructure.remote.CustomerClient;
 import dev.billing.infrastructure.remote.ReferenceGateway;
@@ -71,7 +72,7 @@ class CatalogReadCacheIT {
 
   @Test
   void missPopulatesBillingCacheHitAvoidsRemoteCallAndEvictionLoadsCurrentPrice() {
-    Plan first = query.plan(PLAN_ID);
+    PlanView first = query.plan(PLAN_ID);
     assertEquals(new BigDecimal("99.00"), first.price());
     assertNotNull(redis.opsForValue().get(KEY));
     Long ttl = redis.getExpire(KEY);
@@ -83,7 +84,7 @@ class CatalogReadCacheIT {
     verify(references, times(1)).plan(PLAN_ID);
 
     redis.delete(KEY);
-    Plan current = query.plan(PLAN_ID);
+    PlanView current = query.plan(PLAN_ID);
     assertEquals(new BigDecimal("119.00"), current.price());
     assertEquals("v2", current.version());
     verify(references, times(2)).plan(PLAN_ID);
@@ -123,7 +124,7 @@ class CatalogReadCacheIT {
             json.writeValueAsString(wrongCurrency));
     for (String payload : broken) {
       redis.opsForValue().set(KEY, payload);
-      assertEquals(plan("v1", "99.00"), query.plan(PLAN_ID));
+      assertEquals(expectedBasicPlanView(), query.plan(PLAN_ID));
       assertEquals(plan("v1", "99.00"), json.readValue(redis.opsForValue().get(KEY), Plan.class));
     }
     verify(references, times(broken.size())).plan(PLAN_ID);
@@ -134,7 +135,7 @@ class CatalogReadCacheIT {
     REDIS.getDockerClient().pauseContainerCmd(REDIS.getContainerId()).exec();
     try {
       assertTimeout(
-          Duration.ofSeconds(3), () -> assertEquals(plan("v1", "99.00"), query.plan(PLAN_ID)));
+          Duration.ofSeconds(3), () -> assertEquals(expectedBasicPlanView(), query.plan(PLAN_ID)));
       verify(references, times(1)).plan(PLAN_ID);
     } finally {
       REDIS.getDockerClient().unpauseContainerCmd(REDIS.getContainerId()).exec();
@@ -173,6 +174,18 @@ class CatalogReadCacheIT {
         version,
         "CNY",
         new BigDecimal(price),
+        new BigDecimal("10.00"),
+        "MONTHLY",
+        true);
+  }
+
+  private static PlanView expectedBasicPlanView() {
+    return new PlanView(
+        PLAN_ID,
+        "Basic",
+        "v1",
+        "CNY",
+        new BigDecimal("99.00"),
         new BigDecimal("10.00"),
         "MONTHLY",
         true);

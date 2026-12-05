@@ -1,7 +1,7 @@
 package dev.billing.application;
 
-import dev.billing.application.Models.*;
-import dev.billing.infrastructure.persistence.SubscriptionMapper;
+import dev.billing.application.Models.RunFailure;
+import dev.billing.application.Models.RunResult;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import org.slf4j.Logger;
@@ -11,18 +11,14 @@ import org.springframework.stereotype.Service;
 @Service
 public class BillingRunner {
   private static final Logger log = LoggerFactory.getLogger(BillingRunner.class);
-  private final BillingService billing;
-  private final SubscriptionMapper subscriptions;
+  private final BillingApplicationService billing;
 
-  public BillingRunner(BillingService billing, SubscriptionMapper subscriptions) {
+  public BillingRunner(BillingApplicationService billing) {
     this.billing = billing;
-    this.subscriptions = subscriptions;
   }
 
   public RunResult run(LocalDate through, int limit) {
-    billing.validateThrough(through);
-    if (limit < 1 || limit > 200) throw BillingException.invalid("limit must be between 1 and 200");
-    var ids = subscriptions.due(through, limit);
+    var ids = billing.dueSubscriptions(through, limit);
     var invoices = new ArrayList<String>();
     var failures = new ArrayList<RunFailure>();
     for (String id : ids) {

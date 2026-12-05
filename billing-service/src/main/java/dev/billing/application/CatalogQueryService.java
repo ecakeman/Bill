@@ -1,5 +1,6 @@
 package dev.billing.application;
 
+import dev.billing.application.Models.PlanView;
 import dev.billing.infrastructure.cache.CatalogReadCache;
 import dev.billing.infrastructure.remote.ReferenceGateway;
 import dev.billing.infrastructure.remote.RemoteModels.Plan;
@@ -16,17 +17,27 @@ public class CatalogQueryService {
     this.references = references;
   }
 
-  public Plan plan(String id) {
+  public PlanView plan(String id) {
     if (id == null || id.isBlank() || id.length() > 64) {
       throw BillingException.invalid("Plan ID must contain 1..64 characters");
     }
-    return cache
-        .get(id)
-        .orElseGet(
-            () -> {
-              Plan current = references.plan(id);
-              cache.put(current);
-              return current;
-            });
+    Plan plan =
+        cache
+            .get(id)
+            .orElseGet(
+                () -> {
+                  Plan current = references.plan(id);
+                  cache.put(current);
+                  return current;
+                });
+    return new PlanView(
+        plan.id(),
+        plan.name(),
+        plan.version(),
+        plan.currency(),
+        plan.price(),
+        plan.setupFee(),
+        plan.billingPeriod(),
+        plan.active());
   }
 }
