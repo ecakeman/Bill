@@ -1,0 +1,10 @@
+**/target/
+.reference/
+.tools/
+.env
+*.log
+.idea/
+*.iml
+.DS_Store
+__pycache__/
+backups/

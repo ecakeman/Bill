@@ -1,0 +1,7 @@
+.git
+.reference
+.tools
+.env
+**/target
+**/*.log
+docs
