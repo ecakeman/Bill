@@ -1,0 +1,213 @@
+{
+  "result": "PASS",
+  "verifiedAt": "2026-12-05T20:44:48+08:00",
+  "sourceBuild": {
+    "result": "PASS",
+    "command": "docker compose build",
+    "log": "/tmp/bill-final-compose-build.log"
+  },
+  "startup": {
+    "result": "PASS",
+    "command": "docker compose up -d --wait",
+    "log": "/tmp/bill-final-compose-up.log"
+  },
+  "commands": [
+    "docker compose build",
+    "docker compose up -d --wait",
+    "python3 scripts/nacos-config.py verify",
+    "python3 scripts/compose-smoke.py",
+    "python3 scripts/compose-faults.py",
+    "python3 scripts/compose-cache.py"
+  ],
+  "services": [
+    {
+      "Service": "billing-service",
+      "State": "running",
+      "Health": "healthy",
+      "Image": "billing-demo-billing-service"
+    },
+    {
+      "Service": "catalog-service",
+      "State": "running",
+      "Health": "healthy",
+      "Image": "billing-demo-catalog-service"
+    },
+    {
+      "Service": "customer-service",
+      "State": "running",
+      "Health": "healthy",
+      "Image": "billing-demo-customer-service"
+    },
+    {
+      "Service": "gateway",
+      "State": "running",
+      "Health": "healthy",
+      "Image": "billing-demo-gateway"
+    },
+    {
+      "Service": "mysql",
+      "State": "running",
+      "Health": "healthy",
+      "Image": "mysql:8.0.42"
+    },
+    {
+      "Service": "nacos",
+      "State": "running",
+      "Health": "healthy",
+      "Image": "nacos/nacos-server:v3.0.3"
+    },
+    {
+      "Service": "redis",
+      "State": "running",
+      "Health": "healthy",
+      "Image": "redis:7.4-alpine"
+    }
+  ],
+  "gatewayHealth": {
+    "status": "UP",
+    "groups": [
+      "liveness",
+      "readiness"
+    ]
+  },
+  "nacos": {
+    "services": [
+      {
+        "name": "catalog-service",
+        "groupName": "DEFAULT_GROUP",
+        "clusterCount": 1,
+        "ipCount": 1,
+        "healthyInstanceCount": 1,
+        "triggerFlag": "false"
+      },
+      {
+        "name": "gateway",
+        "groupName": "DEFAULT_GROUP",
+        "clusterCount": 1,
+        "ipCount": 1,
+        "healthyInstanceCount": 1,
+        "triggerFlag": "false"
+      },
+      {
+        "name": "billing-service",
+        "groupName": "DEFAULT_GROUP",
+        "clusterCount": 1,
+        "ipCount": 1,
+        "healthyInstanceCount": 1,
+        "triggerFlag": "false"
+      },
+      {
+        "name": "customer-service",
+        "groupName": "DEFAULT_GROUP",
+        "clusterCount": 1,
+        "ipCount": 1,
+        "healthyInstanceCount": 1,
+        "triggerFlag": "false"
+      }
+    ],
+    "customerInfo": {
+      "config": {
+        "source": "nacos"
+      }
+    },
+    "verification": "PASS: Customer /actuator/info confirms configuration was loaded from Nacos"
+  },
+  "smoke": {
+    "result": "PASS",
+    "baseUrl": "http://localhost:8080",
+    "businessDate": "2026-12-05",
+    "subscriptionId": "b1d798ec-55fc-4aac-a66b-e28341f2e486",
+    "originalInvoiceId": "85eab5ce-2d66-44e1-b0bf-46de277f253d",
+    "invoiceCount": 4,
+    "checks": [
+      "gateway and Feign service discovery",
+      "Billing plan browsing cache",
+      "HTTP 400 invalid limit, 404 unknown API and 405 unsupported method",
+      "price snapshot",
+      "request idempotency",
+      "6 concurrent billing runs",
+      "monthly fee and setup fee",
+      "invoice confirmation",
+      "confirmed invoice immutability",
+      "upgrade and downgrade proration",
+      "linked independent adjustment",
+      "period-end cancellation and audit history",
+      "pending cancellation without charge"
+    ]
+  },
+  "faults": {
+    "result": "PASS",
+    "businessDate": "2026-12-05",
+    "checks": [
+      {
+        "service": "catalog-service",
+        "unavailableStatuses": [
+          503,
+          503,
+          503,
+          503
+        ],
+        "requestSeconds": [
+          2.137,
+          2.128,
+          1.131,
+          0.023
+        ],
+        "snapshotBilling": "PASS",
+        "sameKeyRecovery": "PASS"
+      },
+      {
+        "service": "customer-service",
+        "unavailableStatuses": [
+          503,
+          503,
+          503,
+          503
+        ],
+        "requestSeconds": [
+          2.124,
+          2.124,
+          1.125,
+          0.018
+        ],
+        "snapshotBilling": "PASS",
+        "sameKeyRecovery": "PASS"
+      }
+    ]
+  },
+  "cache": {
+    "result": "PASS",
+    "baseUrl": "http://localhost:8080",
+    "businessDate": "2026-12-05",
+    "cacheOwner": "billing-service",
+    "cacheKey": "billing:catalog:v1:plan_basic",
+    "populatedPrice": "99.00",
+    "cacheTtlSeconds": 299,
+    "staleDisplayPrice": "0.01",
+    "staleCacheCreateSnapshotPrice": "99.00",
+    "staleCacheSubscriptionId": "f53db7cf-7ab3-45ed-9c65-07566ec654b8",
+    "redisUnavailable": {
+      "browsePrice": "99.00",
+      "browseSeconds": 0.62,
+      "billingHealth": "UP",
+      "createSnapshotPrice": "99.00",
+      "subscriptionId": "bc066000-087b-4e45-89ba-0f806a3738ad"
+    },
+    "redisRecovery": "healthy",
+    "recoveredCacheTtlSeconds": 299,
+    "billingCacheRecoverySeconds": 0.527,
+    "testSubscriptionsCancelled": true,
+    "cacheKeyCleaned": true
+  },
+  "scriptSha256": {
+    "compose-smoke.py": "ba20a4ad1514fb0ef807800cf644e04a5e9103ff9fe005a00d523ead5430631b",
+    "compose-faults.py": "dd6bcb0862e8d0e3a0ec1dfae67f563fc61f6b64d13f89a99ecd6ad0c0e9f292",
+    "compose-cache.py": "fa1d2088206ea3b3c0fe1a2d969499ba4a0004556aba2bf5ff473b0e51dc07be",
+    "nacos-config.py": "a2b140b8ec3ff1c6ad5154bb351d497280c0f9db05fdcc2ae44386e2ed110510"
+  },
+  "notes": [
+    "Cache recovery waits for the asynchronous Billing Redis connection after container health is restored.",
+    "All seven services are healthy after fault and cache checks.",
+    "Cache test PENDING subscriptions were cancelled and the deliberately stale cache key was removed."
+  ]
+}

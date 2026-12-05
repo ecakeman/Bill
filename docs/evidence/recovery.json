@@ -1,0 +1,57 @@
+{
+  "run_id": "de166ff1-593e-4b0c-8b4c-5d9c81ca608b",
+  "started_at": "2026-12-05T20:23:49.453310+08:00",
+  "finished_at": "2026-12-05T20:25:32.291537+08:00",
+  "status": "PASS",
+  "source": "billing-demo mysql; schemas billing/customer/catalog only",
+  "source_mysql_version": "8.0.42",
+  "temporary_container": "billing-recovery-check-de166ff1",
+  "image": "mysql:8.0.42",
+  "temporary_container_removed": true,
+  "source_stable_during_backup": true,
+  "source_unchanged_through_verification": true,
+  "backup_bytes": 50142,
+  "backup_sha256": "3d8083df725034db4672c5141fbc8a06c48f74275f0fbd01ea56f4625375f946",
+  "backup_retained": false,
+  "evidence_provenance": "Recorded from the successful run output before Maven clean removed temporary target artifacts; no customer data or credentials retained here.",
+  "checks": {
+    "no_system_account_dump": true,
+    "all_table_counts_and_content_sha256_equal": true,
+    "flyway_history_and_checksums_preserved": true,
+    "invoice_amounts_equal_line_sums": true,
+    "snapshot_execution_adjustment_links_valid": true,
+    "constraint_probes_leave_restored_rows_unchanged": true
+  },
+  "tables": {
+    "billing.billing_executions": {"rows": 5, "sha256": "aa493d6a3e63be2cd27e750446b7f0253806060c7f6b1de769787a63d93ec362"},
+    "billing.flyway_schema_history": {"rows": 1, "sha256": "91ddb648c920658b6405635e6aa9ec8a75c0bb16df8de08de374b6c1a1b3ec5c"},
+    "billing.idempotency_records": {"rows": 20, "sha256": "a08b217635bab0bde24f1d782f2177f1c6e3ec9221338e1788b1a433ccfc536f"},
+    "billing.invoice_adjustments": {"rows": 9, "sha256": "ae3a71f94ab425c0e648d69c9a4a4d379e847cf66f9a642052269e3ec632f3dc"},
+    "billing.invoice_items": {"rows": 19, "sha256": "b77779794863c14f1c5923277f07f1bca9224a610816bbf003c48162c3f1897f"},
+    "billing.invoices": {"rows": 14, "sha256": "0932137863447af4d7e86b5c498be127a37dffc809a74d1f40bc7d916351567f"},
+    "billing.price_snapshots": {"rows": 17, "sha256": "e08af3c250c1c0d8dcbb430e14c72171b106252e422fef82ff0d849d890bee12"},
+    "billing.subscription_events": {"rows": 42, "sha256": "7ab85eceb22cc02738a483ba43b36d9b8306f204aecb40e9179fc31e384d0315"},
+    "billing.subscriptions": {"rows": 11, "sha256": "e7d124536ae323ed84c0d57b481214f08aebf141462b2698f4b96904a41ef019"},
+    "catalog.catalog_plan": {"rows": 2, "sha256": "def9a40fafa2d2a161e93209a55fae6917b22881f156503cc055ab0f3ac8c828"},
+    "catalog.flyway_schema_history": {"rows": 2, "sha256": "33a3508e8f74f3866b169217e489349a3b12f9efc0ed1f94841977cbf5a03044"},
+    "customer.customer": {"rows": 1, "sha256": "87a6fec089241d6d2fd202860060ed7a85621a1d405bdebc71942b4298d546de"},
+    "customer.flyway_schema_history": {"rows": 2, "sha256": "83acf5602d682e18aaed9dea86b03a0868efa8fbfebf2d5c709ddec1d01aac0f"}
+  },
+  "flyway_history": {
+    "billing": [["1", "billing", "V1__billing.sql", "-147937539", "1"]],
+    "customer": [["1", "customer", "V1__customer.sql", "-163831569", "1"], ["2", "demo customer", "V2__demo_customer.sql", "70394328", "1"]],
+    "catalog": [["1", "catalog", "V1__catalog.sql", "1467455611", "1"], ["2", "demo plans", "V2__demo_plans.sql", "-944531877", "1"]]
+  },
+  "invoice_summary": [
+    ["ADJUSTMENT", "CONFIRMED", "3", "300.00"],
+    ["ADJUSTMENT", "DRAFT", "6", "-309.00"],
+    ["PERIODIC", "CONFIRMED", "3", "327.00"],
+    ["PERIODIC", "DRAFT", "2", "218.00"]
+  ],
+  "constraint_probe_mysql_errors": {
+    "periodic_billing_key": 1062,
+    "execution_period": 1062,
+    "snapshot_revision": 1062,
+    "idempotency_key": 1062
+  }
+}

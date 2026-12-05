@@ -1,0 +1,68 @@
+# 独立审查记录
+
+审查日期：2026-12-05。范围：`billing-service` 的 Controller、Application、Mapper、远程客户端、Flyway SQL，以及 `requirements.md` 的业务不变量。审查方式为逐条推演实际代码，并检查数据库读取、锁和提交顺序；运行验证结果以 `verification.md` 和测试报告为准。开发与审查并行进行，以下记录保留发现、修复及回归状态，不把发现时的旧代码当作最终代码。
+
+已独立读取 `billing-service/target/failsafe-reports/TEST-dev.billing.BillingIntegrationIT.xml`：20 个测试、0 失败、0 错误、0 跳过，覆盖下列六项主要修复。测试运行于 Testcontainers MySQL 8.0.42；外部客户/目录和时钟采用测试替身。报告由实施代理执行生成，本审查代理读取原始 XML 核对，不冒充独立重跑。
+
+## 已发现、完成代码修复并通过回归
+
+### RV01：等待行锁期间建立的旧读快照可能遗漏调整单
+
+**发现时行为：** `BillingService.lockInvoice` 先普通 SELECT 读取发票所属订阅，再获取订阅行锁。MySQL 默认 REPEATABLE READ 下，第一个普通 SELECT 先建立一致性快照。若套餐变更事务已经持有该订阅锁并创建调整单，作废事务在等待期间取得旧快照；等待结束后 `activeAdjustments` 的普通 SELECT 可能仍看到 0，从而把已有有效调整单的原账单作废。
+
+**影响：** 违反 R07/R08 的关联与作废规则；应用层使用相同行锁仍不足以防止旧快照读取。
+
+**修复：** BillingService 的八个写事务均显式设置 `Isolation.READ_COMMITTED`，继续保持“订阅行锁→发票行锁”的统一顺序。已读回修改，原风险路径的后续查询可以看到等待期间已提交的调整单。
+
+**回归通过：** `BillingIntegrationIT.concurrentPlanChangeAndVoidObserveAdjustmentCommittedWhileVoidWaitedForSubscriptionLock` 使用锁闩控制变更持锁时机，并通过 MySQL processlist 确认作废请求进入订阅锁等待。作废返回 409，原账单仍 DRAFT，调整单可以在原单确认后确认。原始 XML 确认该测试通过。
+
+### RV02：开始当天取消是否收费曾取决于调度先后
+
+**发现时行为：** 已 ACTIVE、开始日等于今天、但 `nextPeriodIndex==0` 的订阅取消时直接 CANCELLED 且不收费；若定时计费任务先运行，则产生完整月费并安排期末取消。
+
+**影响：** 同一业务场景的费用由调度竞争决定，违反 R10 中“已开始 ACTIVE 先补账、期末取消”的实施约定。
+
+**修复：** 只有 PENDING 或 `today < anchorDate` 的订阅允许免计费立即取消；开始当天已 ACTIVE 统一先开当前期并在期末取消。已读回代码修改。
+
+**回归通过：** `BillingIntegrationIT.cancellingOnStartDayHasSameChargeAndBoundaryBeforeOrAfterScheduledBilling` 对比开始当天在调度前后取消，两者均产生 109.00 的第一期账单和同一取消边界。原始 XML 确认该测试通过。
+
+## 后续发现与修复读回
+
+### RV03：合法的 500 字作废理由超出审计字段长度
+
+**发现时行为：** `Reason` 与 `requireReason` 均接受 500 字理由，但审计 detail 将 `Invoice `、36 字 ID、分隔符与原理由拼接后写入 `subscription_events.detail VARCHAR(500)`。最大合法输入变为 545 字，数据库拒绝导致 500 和回滚。
+
+**修复与回归通过：** 原理由完整写入 `invoices.void_reason`，审计 detail 改为固定说明及发票 ID，不重复拼接原理由。`maximumLengthVoidReasonIsAcceptedAndPreservedWithAuditEvent` 已在真实 MySQL 集成测试中通过。
+
+### RV04：同一次变更多次读系统日期可能横跨午夜
+
+**发现时行为：** `changePlan` 在账期选择、差额计算、快照生效日、剩余天数和明细开始日处重复调用 `today()`。若操作跨 Asia/Shanghai 午夜，金额可能按前一天比例计算，而新快照/明细从后一天生效；恰好跨账期边界时可能异常回滚。`cancel` 有相似的多次日期读取。
+
+**修复与回归通过：** 每次变更/取消捕获一个业务日期，计算、快照及事件全部使用该日期；数据库审计时间仍独立取真实瞬间。`crossingMidnightDuringPlanChangeKeepsOneBusinessDateForTheWholeOperation` 已通过。
+
+**追加锁边界修复与最终回归：** 若在排队等待锁之前捕获“昨天”，而另一个“今天”的变更先提交，后来执行的旧日期命令可能生成倒序生效快照，造成 `currentSnapshotId` 和按日期取价不一致。实施者已把一次性捕获点移到 `locked(id)` 成功之后，仍复用同一业务日；已静态读回，并在20:31:34完成的最终clean verify中重新通过该集成测试组。完整结果见[验证记录](verification.md)。
+
+### RV05：同日循环换套餐存在累计分差
+
+**发现时行为：** R06 的“每次差额单独 HALF_UP”与 R07 的“同日多次变更”结合后：29 天账期剩余 14 天，月价 99→299→199→99，各次调整为 +96.55、−48.28、−48.28，回到原套餐却净产生 −0.01。这个结论是精确十进制规则推演，不依赖数据库故障。
+
+**采用的实施规则：** 同一生效日累计应调目标先舍入，再减去当日已开有效比例调整净额，分配本次尾差。第一次变更前的快照价格为基准；通过当日首个 PLAN_CHANGED 的 `old_snapshot_id` 查找，排序使用快照 revision。已开金额按原周期单、业务日期、PRORATION 类型、调整单非 VOID 状态过滤。所有查询和追加操作均持有该订阅锁，人工调整不纳入比例净额。
+
+**修复与回归通过：** 三次差额变为 +96.55、−48.27、−48.28，净值 0.00。需求、架构及 API 已记录累计舍入和展示数量不能替代最终金额的语义；`sameDayPlanRoundTripHasExactlyZeroNetProrationAfterCumulativeRounding` 已在真实数据库集成测试中通过。后续作废当日调整再换套餐时，会按仍有效的金额重建净目标，这是明确实施约定。该规则是本项目补充，不冒充 Kill Bill 原行为。
+
+### RV06：账单列表截断为最早 200 条且无法翻页
+
+**发现时行为：** `invoices` 按 `period_start,created_at,id` 升序查询并固定 `LIMIT 200`，API 没有 offset/cursor。项目同时允许从 2000 年起算并分批补账，超过 200 期后新账单会永久不出现在列表中。
+
+**修复与回归通过：** GET `/api/invoices` 新增 `limit` 和 `offset`，限制 limit 为 1..200、offset 非负，保留 `period_start,created_at,id` 稳定排序；API 文档已同步。SQL 拼接的是经过数值边界校验的整数，没有接受客户端 SQL 文本。`catchUpIsBoundedAndCannotChangePriceUntilHistoricalPeriodsAreCompleted` 对 289 期历史分页为 200+89、ID 不重复、最后一期可见进行了真实数据库断言，已通过。
+
+## 已核对的关键路径
+
+- 周期账单由订阅行锁串行化，业务 billing key 唯一，执行记录另有 `(subscription_id,period_start)` 唯一约束；账单、明细、执行记录和下一计费日期在同一事务提交。
+- 创建/换套餐/人工调整先占幂等键，再读取资源锁；指纹包含操作和资源 ID，不同请求复用同键返回冲突。幂等记录与业务写一起回滚。
+- 价格快照为追加记录，历史账期按有效日期和 revision 选择；周期生成不回调 Catalog，不受 Redis 目录缓存变化影响。
+- 确认和作废采用状态前置检查；已确认账单没有编辑入口；调整创建新单并关联原单，不直接改原金额或明细。
+- 取消边界在生成循环中先检查，边界当日不能再开新周期；到期后状态转 CANCELLED。
+- 外部读调用设定超时与最多两次尝试；客户端故障不会产生默认客户或价格，业务异常使数据库事务回滚。
+
+这些是代码审查结论，不等同于真实组件已通过。另有非阻断取舍：`changePlan` 目前在持有订阅锁后执行 Catalog HTTP 查询，受配置超时约束，但会延长同订阅操作和数据库连接占用；部署文档不应声称所有 HTTP 都在行锁之外。
