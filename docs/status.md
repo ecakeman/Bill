@@ -15,6 +15,6 @@
 5. Billing管理自己的Redis目录缓存，创建/变更只读Catalog权威价格；真实缓存旧价隔离、Redis故障回源和恢复通过。
 6. 独立Review、标准源码Docker构建、7服务健康、业务冒烟、Customer/Catalog停止恢复、数据库隔离恢复与交付说明完成。
 
-本轮运行 `bash scripts/mvn-docker.sh clean -Pintegration verify`，101 项测试全部通过。源码重建后的 7 个服务健康，升级前后的 9 份历史响应一致。停机重放、快照计费、Redis 恢复及 Nacos 配置读取结果见[平台记录](platform-verification.md)。13 张表的隔离恢复演练属于初版验收，记录见[恢复记录](recovery-verification.md)。
+本轮运行 `bash scripts/mvn-docker.sh clean -Pintegration verify`，102 项测试全部通过。源码重建后的 7 个服务健康，升级前后的 9 份历史响应一致。停机重放、快照计费、Redis 恢复及 Nacos 配置读取结果见[平台记录](platform-verification.md)。13 张表的隔离恢复演练属于初版验收，记录见[恢复记录](recovery-verification.md)。
 
 当前无阻断本地交付的待办。实施约定包括按自然日月度预付、原始日锚点、当期末取消、独立调整单及同日累计舍入；它们保留为工作约定，不冒充用户逐项确认的商业政策。对外发布、生产容量/安全、高可用与自动灾备不在本次已验证声明内；后续维护从具体缺口进入，不重做BG。

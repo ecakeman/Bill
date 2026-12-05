@@ -8,7 +8,7 @@
 bash scripts/mvn-docker.sh clean -Pintegration verify
 ```
 
-本轮完整构建于 2026-12-05 22:11:31（UTC+8）结束，**BUILD SUCCESS，101 项测试全部通过，0 失败、0 错误、0 跳过**。基线 `eabab38` 的 82 项全部保留。19 项新增测试包括 10 项 MySQL 并发与事务回归、5 项 HTTP 字段与类型契约测试、4 项错误映射。原始 XML 位于各模块的 `target/surefire-reports` 和 `target/failsafe-reports`。各组统计见 [tests.json](evidence/tests.json)。
+本轮完整构建于 2026-12-05 22:24:42（UTC+8）结束，**BUILD SUCCESS，102 项测试全部通过，0 失败、0 错误、0 跳过**。基线 `eabab38` 的 82 项全部保留。20 项新增测试包括 11 项 MySQL 并发与事务回归、5 项 HTTP 字段与类型契约测试、4 项错误映射。原始 XML 位于各模块的 `target/surefire-reports` 和 `target/failsafe-reports`。各组统计见 [tests.json](evidence/tests.json)。
 
 |测试组|数量|实际证明的边界|
 |---|---:|---|
@@ -18,7 +18,7 @@ bash scripts/mvn-docker.sh clean -Pintegration verify
 |ReferenceGatewayTest|4|真实本地HTTP socket验证Feign读取超时、最多2次尝试、404不重试和熔断停止发请求|
 |CustomerServiceTest|2|轻量查询成功/不存在|
 |CatalogServiceTest|3|权威目录查询、浏览、无数据拒绝|
-|BillingIntegrationIT|30|真实 MySQL 迁移、旧指纹重放、双请求最终占键、事务外远程读、回滚、价格历史、订阅与账单锁竞争、只确认一次、取消及分页|
+|BillingIntegrationIT|31|真实 MySQL 迁移、旧指纹重放、双请求最终占键、事务外远程读、回滚、价格历史、订阅与账单锁竞争、只确认一次、取消及分页|
 |BillingApiContractTest|5|MockMvc 验证订阅、价格快照、事件、账单、明细、调整、套餐目录和计费批次 JSON，并检查控制器和响应类型边界|
 |ApiErrorsTest|4|MockMvc 验证锁竞争、重复键、数据库完整性异常和未预期系统异常的状态及错误码|
 |CatalogReadCacheIT|5|真实Redis命中/TTL/删除回源/坏值/暂停后回源、权威读取绕过展示缓存|

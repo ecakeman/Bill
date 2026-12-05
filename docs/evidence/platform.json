@@ -1,6 +1,6 @@
 {
   "result": "PASS",
-  "verifiedAt": "2026-12-05T22:16:26+08:00",
+  "verifiedAt": "2026-12-05T22:27:03+08:00",
   "sourceBuild": {
     "result": "PASS",
     "command": "docker compose up -d --build --wait",
@@ -146,8 +146,8 @@
     "result": "PASS",
     "baseUrl": "http://localhost:8080",
     "businessDate": "2026-12-05",
-    "subscriptionId": "e68453f2-de1b-46c4-85df-bc142c522fb0",
-    "originalInvoiceId": "d840f01c-b19d-4ae8-a274-f85b95456d5d",
+    "subscriptionId": "eb9a13a8-80bd-4db3-a8e7-1a9708066432",
+    "originalInvoiceId": "e322c363-d569-49b1-baf2-7f6d7654d0ff",
     "invoiceCount": 4,
     "checks": [
       "gateway and Feign service discovery",
@@ -178,15 +178,19 @@
           503
         ],
         "requestSeconds": [
-          2.136,
-          2.134,
-          1.146,
+          2.137,
+          2.128,
+          1.143,
           0.022
         ],
         "snapshotBilling": "PASS",
         "completedCreateReplay": "PASS",
         "completedChangeReplay": "PASS",
         "changedPayloadConflict": 409,
+        "missingAndPendingChangeStatuses": [
+          404,
+          409
+        ],
         "sameKeyRecovery": "PASS"
       },
       {
@@ -199,9 +203,9 @@
         ],
         "requestSeconds": [
           2.121,
-          2.119,
-          1.119,
-          0.015
+          2.126,
+          1.127,
+          0.018
         ],
         "snapshotBilling": "PASS",
         "completedCreateReplay": "PASS",
@@ -221,23 +225,23 @@
     "cacheTtlSeconds": 299,
     "staleDisplayPrice": "0.01",
     "staleCacheCreateSnapshotPrice": "99.00",
-    "staleCacheSubscriptionId": "44b02e95-8331-4c5c-9d68-70a0658b4fef",
+    "staleCacheSubscriptionId": "12dcee54-38b7-4fba-a6c6-0152e0567934",
     "redisUnavailable": {
       "browsePrice": "99.00",
-      "browseSeconds": 0.62,
+      "browseSeconds": 0.619,
       "billingHealth": "UP",
       "createSnapshotPrice": "99.00",
-      "subscriptionId": "b6b4d9d1-0ba5-41fe-a6d9-8e4b8533cf2c"
+      "subscriptionId": "0dbffc8e-8509-465c-9639-5be4029ff619"
     },
     "redisRecovery": "healthy",
     "recoveredCacheTtlSeconds": 299,
-    "billingCacheRecoverySeconds": 0.552,
+    "billingCacheRecoverySeconds": 0.551,
     "testSubscriptionsCancelled": true,
     "cacheKeyCleaned": true
   },
   "scriptSha256": {
     "compose-smoke.py": "ba20a4ad1514fb0ef807800cf644e04a5e9103ff9fe005a00d523ead5430631b",
-    "compose-faults.py": "c3a288551b03d35d5766563b2dfe42a605f708222332b4c2c56953b6d199a031",
+    "compose-faults.py": "8b4994b5ae3adfe0f875c2912fea24e00b9c32cf6b314e299d7c48f9a9403385",
     "compose-cache.py": "fa1d2088206ea3b3c0fe1a2d969499ba4a0004556aba2bf5ff473b0e51dc07be",
     "nacos-config.py": "a2b140b8ec3ff1c6ad5154bb351d497280c0f9db05fdcc2ae44386e2ed110510"
   }

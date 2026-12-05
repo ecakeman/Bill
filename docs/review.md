@@ -2,7 +2,7 @@
 
 审查日期：2026-12-05。范围：`billing-service` 的 Controller、Application、Mapper、远程客户端、Flyway SQL，以及 `requirements.md` 的业务不变量。审查方式为逐条推演实际代码，并检查数据库读取、锁和提交顺序；运行验证结果以 `verification.md` 和测试报告为准。开发与审查并行进行，以下记录保留发现、修复及回归状态，不把发现时的旧代码当作最终代码。
 
-基线 `eabab38` 的 Billing MySQL 集成组有 20 项。下文 RV01–RV06 保留初版发现及修复经过。本轮在 Testcontainers MySQL 8.0.42 上执行了该组的全部 30 项测试，客户、目录和时钟使用替身。真实跨服务结果见[平台验收](platform-verification.md)。
+基线 `eabab38` 的 Billing MySQL 集成组有 20 项。下文 RV01–RV06 保留初版发现及修复经过。本轮在 Testcontainers MySQL 8.0.42 上执行了该组的全部 31 项测试，客户、目录和时钟使用替身。真实跨服务结果见[平台验收](platform-verification.md)。
 
 ## 本轮整改报告
 
@@ -13,8 +13,11 @@
 |账单写入重复获取订阅锁，等锁后的详情可能命中 MyBatis 一级缓存中的旧账单|`InvoiceMapper` 首查只取所属订阅 ID。`InvoiceApplicationService` 依次锁定订阅和账单，用 `LockedInvoiceContext` 复用锁定记录。两个确认请求等待同一订阅锁后都返回 `CONFIRMED`，库中只有一个确认事件。换套餐和作废竞争时，后到的请求能看到已提交的调整。|
 |`Rows` 公共字段和远程 `Plan` 隐式决定 JSON 结构|`BillingViews` 将行数据转为 `Models` 应用视图。两个 Controller 使用 `Requests` 和 `Responses` 手动转换，`CatalogQueryService` 返回 `PlanView`。保留旧版已返回的审计时间、关联 ID、客户字段和分页结构。详见 [API 契约](api.md)。|
 |不同失败原因需要可区分的响应|`ApiErrors` 区分请求校验、状态冲突、并发冲突和依赖不可用。已提交却缺失结果的幂等记录、金额不一致和数据库完整性错误对应 `500 / DATA_INCONSISTENCY`。其它系统异常对应 `500 / INTERNAL_ERROR`。|
+|换套餐取价前移后，Catalog 停机可能遮盖不存在订阅的 404 或待激活订阅的 409|`PlanChangeApplicationService.readTargetPlan` 在权威读取失败后，用一次只读查询核对订阅。已提交的同键结果仍优先重放，合法的新变更在目录停机时收到 503。MySQL 集成测试与网关故障脚本均覆盖此分支。|
 
-`BillingIntegrationIT` 保留 20 项基线用例，新增 10 项。`BillingApiContractTest` 新增 5 项 JSON 与类型契约测试，`ApiErrorsTest` 新增 4 组错误映射，`CatalogReadCacheIT` 的原 5 项继续验证真实 Redis。`compose-faults.py` 增加依赖停机期间重放、冲突及按快照首次开账的断言。本轮全部命令、结果与验证边界见[验证记录](verification.md)。
+`BillingIntegrationIT` 保留 20 项基线用例，新增 11 项。`BillingApiContractTest` 新增 5 项 JSON 与类型契约测试，`ApiErrorsTest` 新增 4 组错误映射，`CatalogReadCacheIT` 的原 5 项继续验证真实 Redis。`compose-faults.py` 增加依赖停机期间重放、冲突及按快照首次开账的断言。本轮全部命令、结果与验证边界见[验证记录](verification.md)。
+
+本轮验收范围内没有已知阻断问题。两个相同请求在第一次只读检查时都可能尚未看到对方的提交，因此允许重复读取权威资料。最终由数据库锁决定唯一成功的资源。生产负载下这类重复读取的频率、吞吐量和尾延迟尚未测量。
 
 ## 已发现、完成代码修复并通过回归
 
