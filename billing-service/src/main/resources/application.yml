@@ -1,0 +1,67 @@
+server:
+  port: ${PORT:8081}
+spring:
+  application:
+    name: billing-service
+  config:
+    import: optional:nacos:billing-service.yaml?group=DEFAULT_GROUP
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/billing?serverTimezone=UTC}
+    username: ${DB_USER:billing}
+    password: ${DB_PASSWORD:billing_local}
+    hikari:
+      maximum-pool-size: 12
+      connection-timeout: 5000
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      connect-timeout: 300ms
+      timeout: 300ms
+  cloud:
+    nacos:
+      discovery:
+        enabled: ${NACOS_ENABLED:true}
+        server-addr: ${NACOS_ADDR:localhost:8848}
+      config:
+        enabled: ${NACOS_ENABLED:true}
+        server-addr: ${NACOS_ADDR:localhost:8848}
+        import-check:
+          enabled: ${NACOS_ENABLED:true}
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 1000
+            readTimeout: 1500
+      circuitbreaker:
+        enabled: false
+    loadbalancer:
+      retry:
+        enabled: false
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+management:
+  health:
+    redis:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+billing:
+  catalog-cache-ttl: ${BILLING_CATALOG_CACHE_TTL:PT5M}
+  scheduler:
+    enabled: ${BILLING_SCHEDULER_ENABLED:true}
+    delay-ms: ${BILLING_SCHEDULER_DELAY_MS:60000}
+  remote:
+    breaker-open-seconds: 10
