@@ -234,6 +234,29 @@ class BillingIntegrationIT {
   }
 
   @Test
+  void catalogFailurePreservesMissingAndIneligibleSubscriptionErrors() {
+    String pending = create(TODAY);
+    String active = active(TODAY);
+    doThrow(new BillingException(503, "DEPENDENCY_UNAVAILABLE", "Catalog is unavailable"))
+        .when(references)
+        .plan("pro");
+    ChangePlan change = new ChangePlan("pro");
+    var missing =
+        assertThrows(BillingException.class, () -> planChanges.changePlan(key(), key(), change));
+    var ineligible =
+        assertThrows(BillingException.class, () -> planChanges.changePlan(pending, key(), change));
+    var unavailable =
+        assertThrows(BillingException.class, () -> planChanges.changePlan(active, key(), change));
+    assertEquals(404, missing.status());
+    assertEquals("NOT_FOUND", missing.code());
+    assertEquals(409, ineligible.status());
+    assertEquals("STATE_CONFLICT", ineligible.code());
+    assertEquals(503, unavailable.status());
+    assertEquals("DEPENDENCY_UNAVAILABLE", unavailable.code());
+    assertTrue(periodic(active).isEmpty());
+  }
+
+  @Test
   void finalClaimRejectsACompetingPayloadThatCommitsWhileCatalogIsStillReading() throws Exception {
     String key = key();
     String customerId = key();

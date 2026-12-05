@@ -56,9 +56,20 @@ public class PlanChangeApplicationService {
         key,
         "change-plan:" + id,
         command,
-        () -> references.plan(command.planId()),
+        () -> readTargetPlan(id, command.planId()),
         plan -> applyChange(id, plan),
         adjustmentId -> new ChangeResult(records.detail(id), invoiceService.invoice(adjustmentId)));
+  }
+
+  private Plan readTargetPlan(String subscriptionId, String planId) {
+    try {
+      return references.plan(planId);
+    } catch (BillingException lookupFailure) {
+      // A missing or ineligible subscription had priority over a catalog failure in the API.
+      // On this failure-only path a plain read suffices: no business mutation will follow.
+      requireChangeable(records.find(subscriptionId), time.today());
+      throw lookupFailure;
+    }
   }
 
   private String applyChange(String id, Plan authoritativePlan) {

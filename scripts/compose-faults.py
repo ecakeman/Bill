@@ -78,8 +78,6 @@ def main():
         due = create_ok(key + "-due")
         compose("stop", service)
         try:
-            # Activation uses local facts; even an automatic run from here is inside the outage.
-            assert request("POST", f"/api/subscriptions/{due}/activate")[0] == 200
             timings = []
             for _ in range(4):
                 started = time.monotonic()
@@ -87,6 +85,13 @@ def main():
                 timings.append(round(time.monotonic() - started, 3))
                 assert status == 503, (service, status, value)
                 assert value["error"]["code"] == "DEPENDENCY_UNAVAILABLE", value
+            if service == "catalog-service":
+                for sub, expected, code in [(str(uuid4()), 404, "NOT_FOUND"), (due, 409, "STATE_CONFLICT")]:
+                    status, rejected = request("POST", f"/api/subscriptions/{sub}/plan-changes",
+                                               change_body, "ineligible-" + sub)
+                    assert status == expected and rejected["error"]["code"] == code, rejected
+            # Activation uses local facts; even an automatic run from here is inside the outage.
+            assert request("POST", f"/api/subscriptions/{due}/activate")[0] == 200
             # A completed create and plan change can both replay during a real dependency outage.
             assert create_ok("existing") == existing
             status, replay = request("POST", change_path, change_body, "saved-change")
@@ -108,6 +113,8 @@ def main():
                            "requestSeconds": timings, "snapshotBilling": "PASS",
                            "completedCreateReplay": "PASS", "completedChangeReplay": "PASS",
                            "changedPayloadConflict": 409})
+            if service == "catalog-service":
+                checks[-1]["missingAndPendingChangeStatuses"] = [404, 409]
         finally:
             compose("start", service)
             wait_healthy(service)

@@ -13,6 +13,7 @@ import dev.billing.infrastructure.remote.RemoteModels.Plan;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /** The subscription row, its append-only price revisions, and its audit history. */
 @Component
@@ -39,9 +40,15 @@ class SubscriptionRecords {
     return subscription;
   }
 
-  SubscriptionView detail(String id) {
+  @Transactional(readOnly = true)
+  Subscription find(String id) {
     Subscription subscription = subscriptions.selectById(id);
     if (subscription == null) throw BillingException.missing("Subscription");
+    return subscription;
+  }
+
+  SubscriptionView detail(String id) {
+    Subscription subscription = find(id);
     return BillingViews.subscriptionView(
         subscription,
         currentSnapshot(subscription),

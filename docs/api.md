@@ -39,6 +39,8 @@ Billing 在 HTTP 层用 `Requests` 校验请求并构造应用命令。写服务
 
 `409 / STATE_CONFLICT` 表示状态或请求指纹冲突。`409 / CONCURRENT_REQUEST` 对应数据库并发冲突。已提交却缺少结果的幂等记录、金额合计不一致等账务数据异常返回 `500 / DATA_INCONSISTENCY`，由服务端排查。未预期的程序错误返回 `500 / INTERNAL_ERROR`。
 
+对于首次换套餐请求，即使 Catalog 停机，订阅不存在仍返回 `404 / NOT_FOUND`，待激活或已安排取消的订阅仍返回 `409 / STATE_CONFLICT`。订阅满足变更条件、权威价格暂时不可用时返回 `503 / DEPENDENCY_UNAVAILABLE`。
+
 所有日期为ISO `yyyy-MM-dd`，业务日按 Asia/Shanghai。创建允许2000-01-01至服务器当日后5年；历史起算支持分批补账。审计 `*At` 字段存UTC，JSON显示ISO本地日期时间（按UTC解释）。账期左闭右开。金额都是人民币元，BigDecimal数值，最多两位小数；人工调整最多10位整数、理由1..500字符。订阅/账单ID为UUID；客户/套餐ID最长64字符。
 
 `invoiceType`: PERIODIC / ADJUSTMENT。`status`: DRAFT / CONFIRMED / VOID。明细 `feeType`: RECURRING、ONE_TIME、PRORATION、MANUAL。明细提供 `subscriptionId,snapshotId,periodStart,periodEnd,unitPrice,quantity,amount`；比例明细quantity为剩余天数/全期天数的18位展示值，amount按原始整数天数计算，并应用[需求中的同日累计舍入](requirements.md)，勿从展示quantity重建核心账务事实。
