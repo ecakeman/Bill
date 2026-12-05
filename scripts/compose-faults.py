@@ -68,10 +68,18 @@ def main():
 
     existing = create_ok("existing")
     assert request("POST", f"/api/subscriptions/{existing}/activate")[0] == 200
+    change_path = f"/api/subscriptions/{existing}/plan-changes"
+    change_body = {"planId": "plan_pro"}
+    status, change = request("POST", change_path, change_body, "saved-change")
+    assert status == 200, change
+    adjustment_id = change["adjustment"]["invoice"]["id"]
     checks = []
     for service, key in [("catalog-service", "catalog-recovery"), ("customer-service", "customer-recovery")]:
+        due = create_ok(key + "-due")
         compose("stop", service)
         try:
+            # Activation uses local facts; even an automatic run from here is inside the outage.
+            assert request("POST", f"/api/subscriptions/{due}/activate")[0] == 200
             timings = []
             for _ in range(4):
                 started = time.monotonic()
@@ -79,19 +87,32 @@ def main():
                 timings.append(round(time.monotonic() - started, 3))
                 assert status == 503, (service, status, value)
                 assert value["error"]["code"] == "DEPENDENCY_UNAVAILABLE", value
+            # A completed create and plan change can both replay during a real dependency outage.
+            assert create_ok("existing") == existing
+            status, replay = request("POST", change_path, change_body, "saved-change")
+            assert status == 200 and replay["adjustment"]["invoice"]["id"] == adjustment_id, replay
+            status, conflict = request("POST", change_path, {"planId": "plan_basic"}, "saved-change")
+            assert status == 409 and conflict["error"]["code"] == "STATE_CONFLICT", conflict
             status, value = request("POST", "/api/billing-runs", {"throughDate": today, "limit": 100})
             assert status == 200 and not value["failures"], value
+            status, due_invoices = request("GET", "/api/invoices?subscriptionId=" + due)
+            assert status == 200 and len(due_invoices) == 1, due_invoices
+            assert Decimal(str(due_invoices[0]["total"])) == Decimal("109.00"), due_invoices
             status, invoices = request("GET", "/api/invoices?subscriptionId=" + existing)
-            assert status == 200 and len(invoices) == 1, invoices
-            assert Decimal(str(invoices[0]["total"])) == Decimal("109.00"), invoices
+            assert status == 200 and len(invoices) == 2, invoices
+            periodic, = [invoice for invoice in invoices if invoice["invoiceType"] == "PERIODIC"]
+            adjustment, = [invoice for invoice in invoices if invoice["invoiceType"] == "ADJUSTMENT"]
+            assert Decimal(str(periodic["total"])) == Decimal("109.00"), invoices
+            assert adjustment["id"] == adjustment_id and adjustment["originalInvoiceId"] == periodic["id"]
             checks.append({"service": service, "unavailableStatuses": [503] * 4,
-                           "requestSeconds": timings, "snapshotBilling": "PASS"})
+                           "requestSeconds": timings, "snapshotBilling": "PASS",
+                           "completedCreateReplay": "PASS", "completedChangeReplay": "PASS",
+                           "changedPayloadConflict": 409})
         finally:
             compose("start", service)
             wait_healthy(service)
 
-        # Deliberately replay the same durable idempotency key after the dependency
-        # recovers. This tests failed-transaction rollback and breaker recovery.
+        # The failed lookup left its key available. The same request can now complete.
         deadline = time.monotonic() + 90
         while True:
             status, recovered = request("POST", "/api/subscriptions", create, key)
@@ -104,6 +125,7 @@ def main():
         recovered_id = recovered["subscription"]["id"]
         status, cancelled = request("POST", f"/api/subscriptions/{recovered_id}/cancel")
         assert status == 200 and cancelled["subscription"]["status"] == "CANCELLED"
+        assert request("POST", f"/api/subscriptions/{due}/cancel")[0] == 200
         checks[-1]["sameKeyRecovery"] = "PASS"
 
     assert request("POST", f"/api/subscriptions/{existing}/cancel")[0] == 200
